@@ -603,7 +603,7 @@ function srt(c){ms.d=ms.c===c?-ms.d:1;ms.c=c;render()}
 function open1(id){cs=id;cv='one';q='';tab='cards';render()}
 const isT=()=>FBON&&U&&U.role==='teacher';
 function tData(){const tt=S.tot[sk]||{};
-return (S.subs[sk.slice(0,-1)]||[]).filter(k=>canSub(sk,k)).map(k=>{const q=tt[k]||[],ts=[...Array(14).keys()].filter(i=>q[i]>0&&(!tst||tst==i+1));
+return (S.subs[sk.slice(0,-1)]||[]).filter(k=>!U||U.role!=='teacher'||U.access.includes(MK(sk,k))).map(k=>{const q=tt[k]||[],ts=[...Array(14).keys()].filter(i=>q[i]>0&&(!tst||tst==i+1));
 const rows=inSec().filter(mt).sort((a,b)=>(+a.roll||9999)-(+b.roll||9999)).map(s=>{const m=s.m[k]||[];let o=0,t=0;
 const c=ts.map(i=>{const v=m[i];if(v==null||v==='')return '-';t+=+q[i];if(v==='A')return 'A';o+=+v;return +v});
 return [s.roll,s.name,...c,t?o+'/'+t:'-',t?(o/t*100).toFixed(1):'-']});
@@ -619,8 +619,7 @@ for(let p=0;p<Math.max(1,x.rows.length);p+=25){if(!first)d.addPage();first=0;
 band(d,10,8,277,18,'MASTER SHEET · Class '+lab(sk)+' · '+x.k);
 tbl(d,10,30,ws,x.head,x.rows.slice(p,p+25).map(c=>({c})),{fs:n>9?7:8.5})}});
 dl('master_sheet_'+lab(sk).replace(' ','_')+'.pdf',d.output('arraybuffer'))}
-function master(){
- if(isT())return tMaster();
+function masterFull(){
 
  const A=ranked(),L=A.filter(x=>mt(x.s)),sb=S.subs[sk.slice(0,-1)]||[],ok=A.filter(x=>x.r),pm=S.pm;
  const pass=ok.filter(x=>x.r.p>=pm).length,top=[...ok].sort((a,b)=>b.r.p-a.r.p)[0];
@@ -865,7 +864,7 @@ function pdfCards(){const A=ranked().filter(x=>x.r),L=srtL(A.filter(x=>mt(x.s)))
 function pdfDet(){const t0=tst;tst='';const A=ranked().filter(x=>x.r);tst=t0;const L=srtL(A.filter(x=>mt(x.s))),sb=S.subs[sk.slice(0,-1)]||[],tt=S.tot[sk]||{};let N=0;
  sb.forEach(k=>(tt[k]||[]).forEach((v,i)=>{if(v>0&&i+1>N)N=i+1}));N=N||1;
  packCards(cv==='one'&&L.length?[L.find(x=>S.st.indexOf(x.s)===cs)||L[0]]:L,'detailed_cards_'+lab(sk).replace(' ','_')+'.pdf',()=>cardH(sb.length),(d,x,y,w,c,rh)=>detCard(d,x,y,w,c,A.length,sb,tt,N,rh))}
-function pdfMaster(){if(isT())return tPdf();
+function pdfMaster(){if(subV())return tPdf();
 if(!window.MR)return;const d=mkdoc(0);if(!d)return;const R=window.MR,sb=window.MSB,pm=S.pm,w=190,x=10,rh=6,per=38,nS=sb.length,sw=(w-90)/nS;
  const pages=Math.max(1,Math.ceil(R.length/per));
  for(let p=0;p<pages;p++){if(p)d.addPage();band(d,x,8,w,15);col(d,NAVY);d.setFont('helvetica','bold');d.setFontSize(10);d.text('MASTER SHEET - Class '+lab(sk)+' - '+(tst?'Test '+tst:'Cumulative'),x+w/2,28,{align:'center'});
@@ -912,25 +911,32 @@ render();
 /*FIREBASE*/
 let DB,AU,AU2,UN=[],RAW={},LAST={},RDY={m:0,k:0},AT;
 const MK=(k,sub)=>(k+'__'+sub).replace(/\//g,'-');
-const DEF={principal:['dash','master','cards','det','wa'],teacher:['dash','entry','master']};
-const RT={principal:{dash:'Dashboard',entry:'Data entry (marks)',master:'Master Sheet',cards:'Result Cards',det:'Detailed Card',wa:'WhatsApp',stu:'Students add / edit'},teacher:{dash:'Dashboard',entry:'Data entry (marks)',master:'Master Sheet'}};
-const has=x=>!!U&&(U.role==='admin'||(U.rights||DEF[U.role]||[]).includes(x));
-const canSub=(k,sub)=>!FBON||!U||U.role==='admin'||(U.role==='principal'&&has('entry'))||(U.role==='teacher'&&U.access.includes(MK(k,sub)));
-const navList=a=>{if(!FBON)return a;if(U.role==='admin')a=[...a,['users','Users']];const ok=({admin:['dash','entry','master','cards','det','wa','stu','home','users'],principal:['dash','master','cards','det','wa'],teacher:['dash','entry','master']})[U.role==='admin'?'admin':'']||U.rights||DEF[U.role]||[];const r=a.filter(([k])=>ok.includes(k));if(!r.some(x=>x[0]===tab)&&r.length)tab=r[0][0];return r};
+const DEF={principal:['dash','entry','mall','cards','det','wa','stu'],teacher:['dash','entry','msub']};
+const F={dash:'Dashboard',entry:'Data entry (marks)',mall:'Master Sheet (complete)',msub:'Master Sheet (subject wise)',cards:'Result Cards',det:'Detailed Card',wa:'WhatsApp',stu:'Students add / edit'};
+const RT={principal:{...F,home:'Import Excel'},teacher:F};
+const rightsOf=u=>(u.rights||DEF[u.role]||[]).map(x=>x==='master'?(u.role==='teacher'?'msub':'mall'):x);
+const has=x=>!!U&&(U.role==='admin'||rightsOf(U).includes(x));
+const fullR=()=>['mall','cards','det','wa'].some(has);
+let msView='all';
+const subV=()=>FBON&&!!U&&has('msub')&&(!has('mall')||msView==='sub');
+function master(){subV()?tMaster():masterFull();
+if(FBON&&has('mall')&&has('msub'))$('v').insertAdjacentHTML('afterbegin',`<div class="card np"><button class="${subV()?'':'p'}" onclick="msView='all';render()">Complete</button> <button class="${subV()?'p':''}" onclick="msView='sub';render()">Subject wise</button></div>`)}
+const canSub=(k,sub)=>!FBON||!U||U.role==='admin'||(U.role==='principal'&&(has('entry')||has('home')))||(U.role==='teacher'&&U.access.includes(MK(k,sub)));
+const navList=a=>{if(!FBON)return a;if(U.role==='admin')a=[...a,['users','Users']];const r=a.filter(([k])=>k==='users'?U.role==='admin':k==='master'?has('mall')||has('msub'):has(k));if(!r.some(x=>x[0]===tab)&&r.length)tab=r[0][0];return r};
 const em=u=>u.includes('@')?u.trim().toLowerCase():u.trim().toLowerCase().replace(/\s+/g,'')+'@academy.app';
 function loginView(){$('nav').innerHTML='';$('v').innerHTML=`<div class="card"><h2>🔐 Login</h2><label>Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><div style="margin-top:10px"><button class="p" onclick="login()">Login</button></div><div id="le" class="rd" style="margin-top:8px"></div></div>`}
 async function login(){try{$('le').textContent='...';await AU.signInWithEmailAndPassword(em($('lu').value),$('lp').value)}catch(e){$('le').textContent='Username ya password galat hai'}}
 function logout(){AU.signOut()}
 const after=()=>{const a=document.activeElement;if(a&&a.classList&&a.classList.contains('mk')){clearTimeout(AT);AT=setTimeout(after,1500);return}render()};
-function applyAll(){Object.values(RAW).forEach(x=>{S.tot[x.k]=S.tot[x.k]||{};S.tot[x.k][x.sub]=x.tot;S.st.forEach(s=>{if(s.cls+s.g===x.k&&x.m&&x.m[s.id])s.m[x.sub]=x.m[s.id]})})}
+function applyAll(){Object.values(RAW).forEach(x=>{if(U&&U.role==='teacher'&&!U.access.some(a=>a.startsWith(MK(x.k,''))))return;S.tot[x.k]=S.tot[x.k]||{};S.tot[x.k][x.sub]=x.tot;S.st.forEach(s=>{if(s.cls+s.g===x.k&&x.m&&x.m[s.id])s.m[x.sub]=x.m[s.id]})})}
 function startSync(){RDY={m:0,k:0};RAW={};LAST={};
  UN.push(DB.collection('meta').doc('school').onSnapshot(d=>{if(d.metadata.hasPendingWrites)return;if(d.exists){const m=d.data(),old=new Map(S.st.map(s=>[s.id,s]));S.st=(m.st||[]).map(x=>Object.assign(old.get(x.id)||{m:{}},x));['subs','school','addr','ph','pm'].forEach(k=>{if(m[k]!=null)S[k]=m[k]});LAST.meta=JSON.stringify(m)}RDY.m=1;applyAll();after()},e=>console.error(e)));
- if(U.role==='teacher'){let n=0;if(!U.access.length)RDY.k=1;U.access.forEach(id=>UN.push(DB.collection('marks').doc(id).onSnapshot(d=>{if(d.metadata.hasPendingWrites)return;if(d.exists)RAW[id]=d.data();if(++n>=U.access.length)RDY.k=1;applyAll();after()},e=>{RDY.k=1;console.error(e)})))}
+ if(U.role==='teacher'&&!fullR()){let n=0;if(!U.access.length)RDY.k=1;U.access.forEach(id=>UN.push(DB.collection('marks').doc(id).onSnapshot(d=>{if(d.metadata.hasPendingWrites)return;if(d.exists)RAW[id]=d.data();if(++n>=U.access.length)RDY.k=1;applyAll();after()},e=>{RDY.k=1;console.error(e)})))}
  else UN.push(DB.collection('marks').onSnapshot(qs=>{qs.docChanges().forEach(c=>{if(c.doc.metadata.hasPendingWrites)return;if(c.type==='removed')delete RAW[c.doc.id];else RAW[c.doc.id]=c.doc.data()});RDY.k=1;applyAll();after()},e=>console.error(e)))}
-async function cloudPush(){if(!U||!(has('entry')||has('stu'))||!RDY.m||!RDY.k)return;
+async function cloudPush(){if(!U||!(has('entry')||has('stu')||has('home'))||!RDY.m||!RDY.k)return;
  S.st.forEach(s=>{if(!s.id)s.id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)});
- try{if(has('stu')){const m={st:S.st.map(({m,...r})=>r),subs:S.subs,school:S.school,addr:S.addr,ph:S.ph,pm:S.pm},h=JSON.stringify(m);if(LAST.meta!==h){LAST.meta=h;await DB.collection('meta').doc('school').set(m)}}
-  for(const k of has('entry')?secs():[]){for(const sub of S.subs[k.slice(0,-1)]||[]){if(!canSub(k,sub))continue;const id=MK(k,sub),m={};S.st.filter(s=>s.cls+s.g===k).forEach(s=>{m[s.id]=Array.from({length:14},(_,i)=>(s.m[sub]||[])[i]??null)});const x={k,sub,m,tot:Array.from({length:14},(_,i)=>(((S.tot[k]||{})[sub])||[])[i]||0)},h=JSON.stringify(x);if(LAST[id]!==h){LAST[id]=h;await DB.collection('marks').doc(id).set(x)}}}}catch(e){console.error(e);alert('Data cloud par save nahi hua: '+(e.code||e.message))}}
+ try{if(has('stu')||has('home')){const m={st:S.st.map(({m,...r})=>r),subs:S.subs,school:S.school,addr:S.addr,ph:S.ph,pm:S.pm},h=JSON.stringify(m);if(LAST.meta!==h){LAST.meta=h;await DB.collection('meta').doc('school').set(m)}}
+  for(const k of has('entry')||has('home')?secs():[]){for(const sub of S.subs[k.slice(0,-1)]||[]){if(!canSub(k,sub))continue;const id=MK(k,sub),m={};S.st.filter(s=>s.cls+s.g===k).forEach(s=>{m[s.id]=Array.from({length:14},(_,i)=>(s.m[sub]||[])[i]??null)});const x={k,sub,m,tot:Array.from({length:14},(_,i)=>(((S.tot[k]||{})[sub])||[])[i]||0)},h=JSON.stringify(x);if(LAST[id]!==h){LAST[id]=h;await DB.collection('marks').doc(id).set(x)}}}}catch(e){console.error(e);alert('Data cloud par save nahi hua: '+(e.code||e.message))}}
 const acList=(sel=[])=>secs().map(k=>(S.subs[k.slice(0,-1)]||[]).map(sub=>`<label style="display:flex;align-items:center;gap:10px;font-size:14px;margin:0;padding:7px 0"><input style="width:20px;height:20px;flex:none;margin:0;padding:0" type="checkbox" class="ac" value="${esc(MK(k,sub))}" ${sel.includes(MK(k,sub))?'checked':''}> ${esc(lab(k))} · ${esc(sub)}</label>`).join('')).join('');
 async function usersTab(){$('v').innerHTML='<div class="card">Loading...</div>';const qs=await DB.collection('users').get(),us=qs.docs.map(d=>({id:d.id,...d.data()}));
 const PW={};try{(await DB.collection('secrets').get()).docs.forEach(d=>PW[d.id]=d.data().p)}catch(e){console.error(e)}
@@ -959,7 +965,7 @@ if(pw!==old)await o.user.updatePassword(pw);
 await DB.collection('secrets').doc(id).set({p:pw});await a.signOut()}
 await ref.update({name,username:un})}
 alert('Changes save ho gaye');usersTab()}catch(e){alert('Change nahi hua: '+(e.code||e.message))}}
-function rtBox(u){const o=RT[u.role];if(!o)return '';const cur=u.rights||DEF[u.role];
+function rtBox(u){const o=RT[u.role];if(!o)return '';const cur=rightsOf(u);
 return `<div data-r="${u.id}" style="padding:6px"><b>Rights</b>${Object.entries(o).map(([k,n])=>`<label style="display:flex;align-items:center;gap:10px;margin:0;padding:7px 0;font-size:14px"><input type="checkbox" class="rt" value="${k}" style="width:20px;height:20px;flex:none;margin:0;padding:0" ${cur.includes(k)?'checked':''}> ${n}</label>`).join('')}<button class="p" onclick="saveRights('${u.id}')">Save tab rights</button></div>`}
 async function saveRights(id){const r=[...document.querySelectorAll(`[data-r="${id}"] .rt:checked`)].map(x=>x.value);
 try{await DB.collection('users').doc(id).update({rights:r});alert('Rights save ho gaye. User dobara login kare.');usersTab()}catch(e){alert('Save nahi hua: '+(e.code||e.message))}}
