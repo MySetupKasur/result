@@ -531,7 +531,7 @@ function go(t){tab=t;render()}
 function userBar(){const role={admin:'Admin',principal:'Principal',teacher:'Teacher'}[U.role]||U.role,by={};
 if(U.role==='teacher')U.access.forEach(a=>{const [k,sub]=a.split('__');(by[sub]=by[sub]||[]).push(lab(k))});
 const subs=Object.entries(by).map(([k,c])=>esc(k)+' ('+c.map(esc).join(', ')+')').join(' · ');
-return `<div class="card np" style="text-align:center"><div style="font-size:26px;font-weight:800">${esc(U.name||U.username||'')}</div><div style="font-size:15px;font-weight:600;opacity:.85">${esc(role)}</div>${subs?`<div style="font-size:13px;opacity:.75;margin-top:2px">${subs}</div>`:''}</div>`}
+return `<div class="card np" style="text-align:center;background:linear-gradient(135deg,#1F3864,#2E75B6,#00A3A3);color:#fff;border:0"><div style="font-size:26px;font-weight:800">${esc(U.name||U.username||'')}</div><div style="display:inline-block;background:#F2A900;color:#111;border-radius:20px;padding:2px 14px;margin:4px 0;font-size:15px;font-weight:700">${esc(role)}</div>${subs?`<div style="font-size:13px;opacity:.75;margin-top:2px">${subs}</div>`:''}</div>`}
 function render(){
  $('bn').innerHTML=`<div class="bn"><img src="${LOGO}" alt=""><div><b>${esc(S.school)}</b><span>${esc(S.addr)} | ${esc(S.ph)}</span></div></div>`;
  if(FBON&&U)$('bn').innerHTML+=userBar();
@@ -609,7 +609,7 @@ const c=ts.map(i=>{const v=m[i];if(v==null||v==='')return '-';t+=+q[i];if(v==='A
 return [s.roll,s.name,...c,t?o+'/'+t:'-',t?(o/t*100).toFixed(1):'-']});
 return {k,head:['Roll','Name',...ts.map(i=>'T'+(i+1)+' ('+q[i]+')'),'Total','%'],rows}})}
 function tMaster(){const D=tData();
-$('v').innerHTML=ctl()+D.map(d=>`<div class="card wmp"><div class="hd"><img src="${LOGO}" height="48" alt=""><h3>${esc(S.school)}</h3></div><p class="mu" style="text-align:center">MASTER SHEET · Class ${esc(lab(sk))} · ${esc(d.k)}</p><div class="t"><table><tr>${d.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${d.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${v==='A'||(i===r.length-1&&+v<S.pm)?'f':''}">${esc(String(v))}</td>`).join('')}</tr>`).join('')}</table></div></div>`).join('')+'<div class="card np"><button class="p" onclick="tXl()">Download Excel</button></div>'}
+$('v').innerHTML=ctl()+D.map(d=>`<div class="card wmp"><div class="hd"><img src="${LOGO}" height="48" alt=""><h3>${esc(S.school)}</h3></div><p class="mu" style="text-align:center">MASTER SHEET · Class ${esc(lab(sk))} · ${esc(d.k)}</p><div class="t ms"><table><tr>${d.head.map((h,i)=>`<th class="${i<2?'f'+(i+1):''}">${esc(h)}</th>`).join('')}</tr>${d.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${i<2?'f'+(i+1)+(i?' nm':''):v==='A'||(i===r.length-1&&+v<S.pm)?'f':i===r.length-1&&+v>=80?'hi':''}">${esc(String(v))}</td>`).join('')}</tr>`).join('')}</table></div></div>`).join('')+'<div class="card np"><button class="p" onclick="tXl()">Download Excel</button></div>'}
 function tXl(){const wb=XLSX.utils.book_new();
 tData().forEach((d,i)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([d.head,...d.rows]),((i+1)+' '+d.k).replace(/[\\\/?*\[\]:]/g,' ').slice(0,31)));
 dl('master_'+lab(sk).replace(' ','_')+'.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))}
@@ -930,13 +930,39 @@ async function cloudPush(){if(!U||U.role==='principal'||!RDY.m||!RDY.k)return;
   for(const k of secs()){for(const sub of S.subs[k.slice(0,-1)]||[]){if(!canSub(k,sub))continue;const id=MK(k,sub),m={};S.st.filter(s=>s.cls+s.g===k).forEach(s=>{m[s.id]=Array.from({length:14},(_,i)=>(s.m[sub]||[])[i]??null)});const x={k,sub,m,tot:Array.from({length:14},(_,i)=>(((S.tot[k]||{})[sub])||[])[i]||0)},h=JSON.stringify(x);if(LAST[id]!==h){LAST[id]=h;await DB.collection('marks').doc(id).set(x)}}}}catch(e){console.error(e);alert('Data cloud par save nahi hua: '+(e.code||e.message))}}
 const acList=(sel=[])=>secs().map(k=>(S.subs[k.slice(0,-1)]||[]).map(sub=>`<label style="display:flex;align-items:center;gap:10px;font-size:14px;margin:0;padding:7px 0"><input style="width:20px;height:20px;flex:none;margin:0;padding:0" type="checkbox" class="ac" value="${esc(MK(k,sub))}" ${sel.includes(MK(k,sub))?'checked':''}> ${esc(lab(k))} · ${esc(sub)}</label>`).join('')).join('');
 async function usersTab(){$('v').innerHTML='<div class="card">Loading...</div>';const qs=await DB.collection('users').get(),us=qs.docs.map(d=>({id:d.id,...d.data()}));
+const PW={};try{(await DB.collection('secrets').get()).docs.forEach(d=>PW[d.id]=d.data().p)}catch(e){console.error(e)}
+
  $('v').innerHTML=`<div class="card np"><h2>➕ New user</h2><div class="g"><div><label>Name</label><input id="un"></div><div><label>Username</label><input id="uu" autocapitalize="none"></div><div><label>Password (6+)</label><input id="up"></div><div><label>Role</label><select id="ur"><option value="teacher">Teacher</option><option value="principal">Principal (view only)</option><option value="admin">Admin</option></select></div></div><p class="mu">Teacher ke liye subjects tick karein:</p><div style="max-height:220px;overflow:auto;border:1px solid var(--bd,#8886);padding:6px;border-radius:8px">${acList()}</div><div style="margin-top:8px"><button class="p" onclick="createUser()">Create user</button></div></div>
- <div class="card np"><h2>Users (${us.length})</h2>${us.map(u=>`<details style="margin-bottom:8px"><summary><b>${esc(u.name||'')}</b> · ${esc(u.username||'')} · ${esc(u.role)}${u.role==='teacher'?' · '+(u.access||[]).length+' subjects':''}</summary>${u.role==='teacher'?`<div data-u="${u.id}" style="max-height:200px;overflow:auto;padding:6px">${acList(u.access||[])}</div><button class="p" onclick="saveAcc('${u.id}')">Save rights</button> `:''}${u.id===U.uid?'':`<button onclick="delUser('${u.id}')">Remove access</button>`}</details>`).join('')}</div>`}
+ <div class="card np"><h2>Users (${us.length})</h2>${us.map(u=>`<details style="margin-bottom:8px"><summary><b>${esc(u.name||'')}</b> · ${esc(u.username||'')} · ${esc(u.role)}${u.role==='teacher'?' · '+(u.access||[]).length+' subjects':''}</summary>${edBox(u,PW[u.id])}${u.role==='teacher'?`<div data-u="${u.id}" style="max-height:200px;overflow:auto;padding:6px">${acList(u.access||[])}</div><button class="p" onclick="saveAcc('${u.id}')">Save rights</button> `:''}${u.id===U.uid?'':`<button onclick="delUser('${u.id}')">Remove access</button>`}</details>`).join('')}</div>`}
+function edBox(u,pw){const f=(l,c,v)=>`<label>${l}</label><input class="${c}" value="${esc(v||'')}" autocapitalize="none">`;
+return `<div id="ed_${u.id}" style="padding:6px">${f('Name','en',u.name)}${f('Username','eu',u.username)}${pw?`<p>Current password: <b>${esc(pw)}</b></p>`:f('Current password (record mein nahi, likhein)','eo','')}${f('New password (khali = wohi rahe)','ep','')}<button class="p" onclick="editUser('${u.id}')">Save login changes</button></div>`}
+async function editUser(id){const box=$('ed_'+id),v=c=>(box.querySelector('.'+c)||{value:''}).value.trim();
+try{const ref=DB.collection('users').doc(id),u=(await ref.get()).data();
+let old='';try{old=((await DB.collection('secrets').doc(id).get()).data()||{}).p||''}catch(e){}
+old=old||v('eo');const name=v('en'),un=v('eu'),pw=v('ep')||old,newU=em(un)!==em(u.username);
+if(!name||!un){alert('Name aur username zaroori hain');return}
+if(newU&&id===U.uid){alert('Apna admin username yahan se change nahi ho sakta');return}
+if((newU||v('ep')||v('eo'))&&pw.length<6){alert(old?'Password 6+ characters ka ho':'Current ya new password likhein (6+)');return}
+AU2=AU2||firebase.initializeApp(FBC,'sec');const a=AU2.auth();
+if(newU){const c=await a.createUserWithEmailAndPassword(em(un),pw);
+await DB.collection('users').doc(c.user.uid).set({...u,name,username:un});
+await DB.collection('secrets').doc(c.user.uid).set({p:pw});
+await ref.delete();await DB.collection('secrets').doc(id).delete();
+await a.signOut();
+if(old)try{const o=await a.signInWithEmailAndPassword(em(u.username),old);await o.user.delete()}catch(e){}}
+else{if(v('ep')||v('eo')){if(!old){alert('Current password likhein');return}
+const o=await a.signInWithEmailAndPassword(em(u.username),old);
+if(pw!==old)await o.user.updatePassword(pw);
+await DB.collection('secrets').doc(id).set({p:pw});await a.signOut()}
+await ref.update({name,username:un})}
+alert('Changes save ho gaye');usersTab()}catch(e){alert('Change nahi hua: '+(e.code||e.message))}}
 async function createUser(){const u=$('uu').value.trim(),p=$('up').value,n=$('un').value.trim(),r=$('ur').value,ac=[...document.querySelectorAll('#v .card:first-child .ac:checked')].map(x=>x.value);
  if(!u||p.length<6||!n){alert('Name, username aur 6+ character password zaroori hain');return}
- try{AU2=AU2||firebase.initializeApp(FBC,'sec');const c=await AU2.auth().createUserWithEmailAndPassword(em(u),p);await DB.collection('users').doc(c.user.uid).set({name:n,username:u,role:r,access:r==='teacher'?ac:[]});await AU2.auth().signOut();usersTab()}catch(e){alert('User nahi bana: '+(e.code||e.message))}}
+ try{AU2=AU2||firebase.initializeApp(FBC,'sec');const c=await AU2.auth().createUserWithEmailAndPassword(em(u),p);await DB.collection('users').doc(c.user.uid).set({name:n,username:u,role:r,access:r==='teacher'?ac:[]});try{await DB.collection('secrets').doc(c.user.uid).set({p})}catch(e){console.error(e)}
+await AU2.auth().signOut();usersTab()}catch(e){alert('User nahi bana: '+(e.code||e.message))}}
 async function saveAcc(id){const ac=[...document.querySelectorAll(`[data-u="${id}"] .ac:checked`)].map(x=>x.value);await DB.collection('users').doc(id).update({access:ac});alert('Rights save ho gaye');usersTab()}
-async function delUser(id){if(!confirm('Is user ka access khatam karein?'))return;await DB.collection('users').doc(id).delete();usersTab()}
+async function delUser(id){if(!confirm('Is user ka access khatam karein?'))return;await DB.collection('users').doc(id).delete();
+try{await DB.collection('secrets').doc(id).delete()}catch(e){}usersTab()}
 if(FBON){firebase.initializeApp(FBC);AU=firebase.auth();DB=firebase.firestore();
  AU.onAuthStateChanged(async u=>{UN.forEach(f=>f());UN=[];U=null;S=JSON.parse(S0);if(!u){render();return}
   try{const d=await DB.collection('users').doc(u.uid).get();if(!d.exists){alert('Aap ko abhi koi right assign nahi hua. Admin se rabta karein.');AU.signOut();return}U={uid:u.uid,...d.data()};U.access=U.access||[];startSync();render()}catch(e){alert('Login error: '+(e.code||e.message));AU.signOut()}})}
