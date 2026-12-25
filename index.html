@@ -688,7 +688,7 @@ function detCanvas(x,n){const sb=S.subs[sk.slice(0,-1)]||[],tt=S.tot[sk]||{};let
  txt(S.school,W/2+40,38,23,'#fff',1,'center',W-120);txt(S.addr+' | '+S.ph,W/2+40,66,12,'#fff',0,'center',W-120);
  box(16,108,W-32,30,'#D9E2F3');txt('DETAILED TEST RECORD · CLASS '+lab(sk).toUpperCase(),W/2,124,13,'#1F3864',1,'center',W-48);
  box(16,148,W-32,56,'#FFF2CC');txt('Name: '+x.s.name,28,165,17,'#111',1,'left',W-56);txt('Roll: '+x.s.roll+'     Position: '+x.pos+' of '+n,28,190,13,'#111',0,'left',W-56);
- const tw=(W-40-230)/N;let y=216;
+ const tw=(W-310)/N;let y=216;
  const row=(name,cells,tot,pc,bg,fg,red)=>{box(20,y,W-40,34,bg);txt(name,28,y+17,13,fg,1,'left',112);
   cells.forEach((t,i)=>txt(t,150+tw*i+tw/2,y+17,12,t[0]==='A'&&t!=='A+'?'#C00000':fg,0,'center',tw-4));
   txt(tot,W-125,y+17,13,fg,1,'center',66);txt(pc,W-55,y+17,13,red?'#C00000':fg,1,'center',60);box(20,y+33,W-40,1,'#c9d1e3');y+=34};
