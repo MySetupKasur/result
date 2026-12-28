@@ -645,7 +645,11 @@ o.un=DB.collection(c).onSnapshot({includeMetadataChanges:true},q=>{if(o.snap){o.
 let PEND=0;
 function netBar(){let b=$('net');if(!b){b=document.createElement('div');b.id='net';b.className='np';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:9998;padding:7px 14px;border-radius:20px;color:#fff;font-weight:700;font-size:13px;white-space:nowrap';document.body.appendChild(b)}
 const off=!navigator.onLine;b.style.display=off||PEND?'block':'none';b.style.background=off?'#c92a2a':'#e8590c';b.textContent=off?'📴 Offline · data phone par save ho raha hai':'⏳ Sync ho raha hai…'}
-function offlineInit(){const F=firebase.firestore,wrap=(P,n)=>{const f=P[n];P[n]=function(...a){const w=f.apply(this,a);PEND++;netBar();let quick=false;w.then(()=>{PEND--;netBar()},e=>{PEND--;netBar();if(quick)alert('Data upload nahi hua: '+(e.code||e.message))});
+async function passHash(em,pw){const E=new TextEncoder(),k=await crypto.subtle.importKey('raw',E.encode(pw),'PBKDF2',false,['deriveBits']),b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:E.encode('sa|'+em),iterations:100000},k,256);return btoa(String.fromCharCode(...new Uint8Array(b)))}
+function offlineLogin(){const si=AU.signInWithEmailAndPassword.bind(AU);AU.signInWithEmailAndPassword=async(em,pw)=>{em=em.toLowerCase();const h=await passHash(em,pw),was=localStorage.getItem('locked');
+if(!navigator.onLine){const c=AU.currentUser;if(c&&c.email===em&&localStorage.getItem('off_'+em)===h){localStorage.removeItem('locked');location.reload();return {user:c}}const e=Error('offline');e.code='Offline: sirf is phone par aakhri login wala user, sahi password se';throw e}
+localStorage.removeItem('locked');try{const same=AU.currentUser&&AU.currentUser.email===em,r=await si(em,pw);localStorage.setItem('off_'+em,h);if(was&&same)location.reload();return r}catch(e){if(was)localStorage.setItem('locked',was);throw e}}}
+function offlineInit(){offlineLogin();const F=firebase.firestore,wrap=(P,n)=>{const f=P[n];P[n]=function(...a){const w=f.apply(this,a);PEND++;netBar();let quick=false;w.then(()=>{PEND--;netBar()},e=>{PEND--;netBar();if(quick)alert('Data upload nahi hua: '+(e.code||e.message))});
 return new Promise((ok,no)=>{const go=()=>{quick=true;ok()};if(!navigator.onLine){go();return}const t=setTimeout(go,8000);w.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);no(e)})})}};
 ['set','update','delete'].forEach(n=>wrap(F.DocumentReference.prototype,n));wrap(F.WriteBatch.prototype,'commit');
 addEventListener('online',netBar);addEventListener('offline',netBar);DB.waitForPendingWrites().then(netBar).catch(()=>{});netBar()}
@@ -1345,7 +1349,7 @@ if(location.hash.startsWith('#p=')){const d=(await DB.collection('portal').doc(l
 box(`${back}${HD()}<div class="card np"><label>Student ka Name ya Roll No</label><input id="pn"><label>Password (register wala phone number)</label><input id="pp" type="password" inputmode="numeric"><button class="p" id="pg">Result dekhein</button></div><div id="pr"></div>`);
 const out=document.getElementById('pr'),form=document.getElementById('pn').closest('.card');
 const show=(id,fresh)=>{out.textContent='...';let ok=0;DB.collection('portal').doc(id).onSnapshot(s=>{const d=s.data()||{},K=Object.values(d.k||{});
-if(!K.length){out.innerHTML='<p>Record nahi mila. Name/roll aur phone number check karein.</p>';if(!fresh&&!s.metadata.fromCache)out.innerHTML+=outBtn;return}
+if(!K.length){out.innerHTML=s.metadata.fromCache&&!navigator.onLine?'<p>Offline: yeh record is phone par mehfooz nahi. Name/roll aur phone number check karein, ya internet on karein.</p>':'<p>Record nahi mila. Name/roll aur phone number check karein.</p>';if(!fresh&&!s.metadata.fromCache)out.innerHTML+=outBtn;return}
 ok=1;try{localStorage.setItem('pp_login',id)}catch(e){}try{App.watch('',id,'0')}catch(e){}form.style.display='none';document.querySelectorAll('.ppback').forEach(x=>x.style.display='none');
 out.innerHTML=outBtn+portalHtml(d)+pbtn();watchDiary(K);paintDiary()},()=>{if(!ok)out.innerHTML='<p>Record load nahi hua. Internet check karke dobara kholein.</p>'+(fresh?'':outBtn)})};
 document.getElementById('pg').onclick=async()=>show(await lkId(document.getElementById('pn').value,document.getElementById('pp').value),1);
@@ -1378,8 +1382,8 @@ const navList=a=>{if(!FBON)return a;a=[['money','Main Dashboard'],['cls','🏫 C
 if(!r.some(x=>x[0]===tab)&&r.length)tab=r[0][0];return r};
 const em=u=>u.includes('@')?u.trim().toLowerCase():u.trim().toLowerCase().replace(/\s+/g,'')+'@academy.app';
 function loginView(){loadCfg().then(()=>{const b=$('ppb');if(b&&!PCFG.on)b.style.display='none'}).catch(()=>{});$('nav').innerHTML='';$('ex').innerHTML='';$('v').innerHTML=`<div class="card"><h2>🔐 Login</h2><label>Username</label><input id="lu" autocapitalize="none" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><div style="margin-top:10px"><button class="p" onclick="login()">Login</button></div><div id="le" class="rd" style="margin-top:8px"></div></div><button id="ppb" onclick="location.hash='parents';location.reload()" style="display:block;width:100%;margin-top:14px;padding:16px;border:0;border-radius:14px;background:linear-gradient(135deg,#f2a900,#e8590c,#c2255c);color:#fff;font-size:18px;font-weight:800;box-shadow:0 6px 16px #0004">Parents Portal</button>`}
-async function login(){try{$('le').textContent='...';await AU.signInWithEmailAndPassword(em($('lu').value),$('lp').value)}catch(e){$('le').textContent='Username ya password galat hai'}}
-function logout(){AU.signOut()}
+async function login(){try{$('le').textContent='...';await AU.signInWithEmailAndPassword(em($('lu').value),$('lp').value)}catch(e){$('le').textContent=e.message==='offline'?e.code:'Username ya password galat hai'}}
+function logout(){const e=AU.currentUser&&AU.currentUser.email;if(e&&localStorage.getItem('off_'+e)){localStorage.setItem('locked','1');location.reload()}else AU.signOut()}
 const after=()=>{const a=document.activeElement;if(a&&a.classList&&a.classList.contains('mk')){clearTimeout(AT);AT=setTimeout(after,1500);return}render()};
 function applyAll(){Object.values(RAW).forEach(x=>{if(U&&U.role==='teacher'&&!U.access.some(a=>a.startsWith(MK(x.k,''))))return;S.tot[x.k]=S.tot[x.k]||{};S.tot[x.k][x.sub]=x.tot;S.st.forEach(s=>{if(s.cls+s.g===x.k&&x.m&&x.m[s.id])s.m[x.sub]=x.m[s.id]})})}
 function startSync(){RDY={m:0,k:0};RAW={};LAST={};
@@ -1432,7 +1436,7 @@ async function saveAcc(id){const ac=[...document.querySelectorAll(`[data-u="${id
 async function delUser(id){if(!await uiConfirm('Is user ka access khatam karein?'))return;await DB.collection('users').doc(id).delete();
 try{await DB.collection('secrets').doc(id).delete()}catch(e){}usersTab()}
 if(FBON){firebase.initializeApp(FBC);AU=firebase.auth();DB=firebase.firestore();DB.enablePersistence({synchronizeTabs:true}).catch(()=>{});offlineInit();
- AU.onAuthStateChanged(async u=>{UN.forEach(f=>f());UN=[];U=null;started=0;tab='dash';S=JSON.parse(S0);WAIT=!!u;if(!u){render();return}
+ AU.onAuthStateChanged(async u=>{if(u&&localStorage.getItem('locked'))u=null;UN.forEach(f=>f());UN=[];U=null;started=0;tab='dash';S=JSON.parse(S0);WAIT=!!u;if(!u){render();return}
   let c=null;try{c=JSON.parse(localStorage.getItem('u_'+u.uid))}catch(e){}
   if(c){U={uid:u.uid,...c};U.access=U.access||[];startSync();render();DB.collection('users').doc(u.uid).get({source:'server'}).then(d=>{if(!d.exists){localStorage.removeItem('u_'+u.uid);AU.signOut()}else if(JSON.stringify(d.data())!==JSON.stringify(c)){localStorage.setItem('u_'+u.uid,JSON.stringify(d.data()));location.reload()}}).catch(()=>{});return}
   try{const d=await DB.collection('users').doc(u.uid).get();if(!d.exists){alert('Aap ko abhi koi right assign nahi hua. Admin se rabta karein.');AU.signOut();return}try{localStorage.setItem('u_'+u.uid,JSON.stringify(d.data()))}catch(e){}U={uid:u.uid,...d.data()};U.access=U.access||[];startSync();render()}catch(e){WAIT=false;render();alert('Login error: '+(e.code||e.message));AU.signOut()}})}
