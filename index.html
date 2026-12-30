@@ -683,7 +683,7 @@ function userBar(){const role={admin:'Admin',principal:'Principal',teacher:'Teac
 if(U.role==='teacher')U.access.forEach(a=>{const [k,sub]=a.split('__');(by[sub]=by[sub]||[]).push(lab(k))});
 const subs=Object.entries(by).map(([k,c])=>esc(k)+' ('+c.map(esc).join(', ')+')').join(' · ');
 return `<div class="card np" style="text-align:center;background:linear-gradient(135deg,#1F3864,#2E75B6,#00A3A3);color:#fff;border:0"><div style="font-size:26px;font-weight:800">${esc(U.name||U.username||'')}</div><div style="display:inline-block;background:#F2A900;color:#111;border-radius:20px;padding:2px 14px;margin:4px 0;font-size:15px;font-weight:700">${esc(role)}</div>${subs?`<div style="font-size:13px;opacity:.75;margin-top:2px">${subs}</div>`:''}</div>`}
-const PUSH='';
+const PUSH='https://script.google.com/macros/s/AKfycbxaU2HQ_xcMKTvBtYqyIdI94qHLBOwS0BZ_xuHmbnCokWGYslEH2uZCgaFWcTG02ppe/exec';
 const tpc=c=>'lv_'+String(c).replace(/[^A-Za-z0-9_.~-]/g,'_');
 let TOPS=null;
 function setTopics(a){const k=JSON.stringify(a);if(k===TOPS)return;try{if(window.App&&App.topics){App.topics(k);TOPS=k}}catch(e){}}
